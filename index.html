@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Nadine's Tree 2027</title>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#17264a;color:#fbf6ea;font:17px/1.6 Nunito,sans-serif;text-align:center}
+main{max-width:460px;margin:auto;padding:16px}
+h1{font:700 3rem 'Dancing Script',cursive;color:#f2c14e;margin:8px 0}
+#scene{width:100%;display:block}
+button,input,textarea{font:inherit;width:100%;padding:12px;margin:6px 0;border-radius:10px;border:0}
+button{background:#f2c14e;color:#17264a;font-weight:700;cursor:pointer}
+section,details{background:#22345f;border-radius:14px;padding:14px;margin-top:14px}
+summary{cursor:pointer;font-size:1.6rem}
+.row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:6px 0}
+.row button{width:64px;height:64px;padding:4px;background:#fff2;border:2px solid transparent}
+.row button.dot{width:36px;height:36px;border-radius:50%}
+.row button.on{border-color:#fff}
+article{border-bottom:1px solid #fff3;padding:10px 0;display:flex;gap:10px;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}
+article svg{width:60px;flex:none}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>Nadine's Tree</h1>
+<p id="count">Leave Nadine something for 2027. It opens on January 1st.</p>
+<svg id="scene" viewBox="0 0 360 400"></svg>
+<p id="msg" role="status"></p>
+
+<section id="reg" hidden>
+<p>First visit: choose your name and a password (8+ characters). It can't be recovered.</p>
+<input id="rn" placeholder="Name" autocomplete="username">
+<input id="rp" type="password" placeholder="Password" autocomplete="new-password">
+<b>Design your tree</b><div id="design"></div>
+<button id="rb">Create my tree</button>
+</section>
+
+<section id="make" hidden>
+<b>Decorate the tree</b><div class="row" id="deco"></div>
+<b>Or leave a present under it</b><div class="row" id="pres"></div>
+<b>Color</b><div class="row" id="color"></div>
+<b>Ribbon</b><div class="row" id="ribbon"></div>
+<b>Size</b><div class="row" id="size"></div>
+<input id="sender" maxlength="40" placeholder="Your name" dir="auto">
+<textarea id="text" maxlength="1000" rows="4" placeholder="Your message to Nadine" dir="auto"></textarea>
+<button id="send">Add to the tree ✨</button>
+</section>
+
+<details>
+<summary aria-label="Private">🔒</summary>
+<input id="ln" placeholder="Name" autocomplete="username">
+<input id="lp" type="password" placeholder="Password" autocomplete="current-password">
+<button id="open">Unwrap 🎁</button>
+<div id="edit" hidden><b>Change your tree</b><div id="design2"></div><button id="save">Save tree</button></div>
+<div id="list"></div>
+</details>
+</main>
+<script>
+const URL_='https://amlhzkpbiiifmenqrotz.supabase.co';
+const KEY='sb_publishable_uCUPQ5Nww7eYry0EBBJDYA_eRJjMkfd';
+const $=id=>document.getElementById(id);
+async function rpc(fn,body={}){
+  const r=await fetch(URL_+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const t=await r.text(), d=t?JSON.parse(t):null;
+  if(!r.ok) throw new Error(d?.message||'error');
+  return d;
+}
+const DECO=['round','bell','star','candy','snow','heart'], PRES=['box','bag'];
+const path=(d,c)=>`<path d="${d}" fill="${c}"/>`;
+const line=(d,c,w)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+function art(g){
+  const c=g.color, r=g.ribbon;
+  switch(g.shape){
+    case 'round': return path('M-5-30h10v9h-10z',r)+`<circle r="24" cy="3" fill="${c}"/>`+line('M-23 0Q0 14 23 0',r,6);
+    case 'bell': return path('M-28 20Q-16 14-18-6C-17-34 17-34 18-6Q16 14 28 20Z',c)+`<circle cy="27" r="6" fill="${r}"/>`+line('M-19 8H19',r,5);
+    case 'star': return path('M0-32L9-10L32-9L14 6L20 29L0 16L-20 29L-14 6L-32-9L-9-10Z',c)+`<circle r="6" fill="${r}"/>`;
+    case 'candy': return line('M-8 30V-14C-8-36 22-36 20-10',c,13)+`<path d="M-8 30V-14C-8-36 22-36 20-10" fill="none" stroke="${r}" stroke-width="13" stroke-dasharray="7 9"/>`;
+    case 'snow': return line('M0-28V28M-24-14L24 14M-24 14L24-14',c,7)+`<circle r="8" fill="${r}"/>`;
+    case 'heart': return path('M0 28C-48-2-22-40 0-15C22-40 48-2 0 28Z',c)+line('M-18-12Q-16-20-9-19',r,5);
+    case 'bag': return line('M-12-12C-12-36 12-36 12-12',r,5)+path('M-22-14H22L28 30H-28Z',c)+`<circle cy="8" r="8" fill="${r}"/>`;
+    default: return path('M-26-14H26V30H-26Z',c)+path('M-4-14h8v44h-8zM-26 2h52v7h-52zM0-14C-22-42-26-10 0-14C26-10 22-42 0-14Z',r);
+  }
+}
+const svg=g=>`<svg viewBox="-40 -42 80 80">${art(g)}</svg>`;
+const LOOK={
+  tree:['#2f7d5b','#1f5c45','#e88bb0','#e8eef5','#8e6cc9','#4f8fe0'],
+  style:['Classic','Fluffy','Slim'],
+  top:['star','heart','snow','bell'],
+  sky:['#17264a','#111111','#3b1f4a','#4a1f2e','#0f3d44','#2b4a7a']};
+const look={tree:0,style:0,top:0,sky:0};
+let shown=[];
+const SHAPES=['M180 45L250 130H215L285 220H235L320 310H40L125 220H75L145 130H110Z',
+  'M180 45C245 70 250 120 228 140C290 165 285 210 255 225C330 250 330 310 270 310H90C30 310 30 250 105 225C75 210 70 165 132 140C110 120 115 70 180 45Z',
+  'M180 40L232 130H212L256 220H230L280 310H80L130 220H104L148 130H128Z'];
+function scene(list){
+  shown=list;
+  document.body.style.background=LOOK.sky[look.sky]||LOOK.sky[0];
+  let s=path(SHAPES[look.style]||SHAPES[0],LOOK.tree[look.tree]||LOOK.tree[0])+path('M165 310h30v35h-30z','#7a5134')
+    +`<g transform="translate(180 40)">${art({shape:LOOK.top[look.top]||'star',color:'#f2c14e',ribbon:'#fff'})}</g>`;
+  const spots=[[180,75],[157,112],[205,135],[150,170],[200,195],[125,200],[230,290],[120,275],[175,240],[225,240],[90,295],[180,290]];
+  let t=0,u=0;
+  list.forEach(g=>{
+    let x,y;
+    if(PRES.includes(g.shape)){x=45+(u*53)%280;y=355+(Math.floor(u/6)%2)*22;u++}
+    else{const p=spots[t%spots.length],k=Math.floor(t/spots.length)%4;x=p[0]+(k%2?16:0)-(k>1?16:0);y=p[1]+k*6;t++}
+    s+=`<g transform="translate(${x} ${y}) scale(${.3+g.size*.14})">${art(g)}</g>`;
+  });
+  $('scene').innerHTML=s;
+}
+const pick={shape:'round',size:2,color:'#d94a5a',ribbon:'#f2c14e'};
+const COLORS=['#d94a5a','#e88bb0','#8e6cc9','#4f8fe0','#4fb58a','#f2c14e','#ffffff','#222222'];
+function draw(){
+  const fill=(id,key,vals,inner,dot)=>{
+    $(id).replaceChildren(...vals.map(v=>{
+      const b=document.createElement('button');
+      b.className=(dot?'dot ':'')+(pick[key]===v?'on':'');
+      if(dot) b.style.background=v; else b.innerHTML=inner(v);
+      b.setAttribute('aria-label',v);
+      b.onclick=()=>{pick[key]=v;draw()};
+      return b;
+    }));
+  };
+  const icon=v=>svg({...pick,shape:v});
+  fill('deco','shape',DECO,icon);
+  fill('pres','shape',PRES,icon);
+  fill('color','color',COLORS,null,true);
+  fill('ribbon','ribbon',COLORS,null,true);
+  fill('size','size',[1,2,3],v=>['S','M','L'][v-1]);
+}
+const LABELS={tree:'Tree color',style:'Tree shape',top:'Top of the tree',sky:'Sky'};
+function design(){
+  ['design','design2'].forEach(id=>$(id).replaceChildren(...Object.keys(LOOK).map(k=>{
+    const row=document.createElement('div');row.className='row';row.setAttribute('aria-label',LABELS[k]);
+    const t=document.createElement('div');t.textContent=LABELS[k];t.style.width='100%';row.append(t);
+    LOOK[k].forEach((v,i)=>{
+      const b=document.createElement('button'), color=k==='tree'||k==='sky';
+      b.className=(color?'dot ':'')+(look[k]===i?'on':'');
+      b.setAttribute('aria-label',v);
+      if(color) b.style.background=v;
+      else if(k==='top') b.innerHTML=svg({shape:v,color:'#f2c14e',ribbon:'#fff'});
+      else {b.textContent=v;b.style.color='#fff'}
+      b.onclick=()=>{look[k]=i;design();scene(shown)};
+      row.append(b);
+    });
+    return row;
+  })));
+}
+const say=t=>{$('msg').textContent=t;if(t)$('msg').scrollIntoView({block:'center'})};
+const ERRORS={wrong:'Wrong name or password.',early:'Not yet! Your presents open on January 1st, 2027.',full:'The tree is full.',short:'Password needs at least 8 characters.'};
+const fail=e=>{say(ERRORS[e.message]||'');console.error(e)};
+async function load(){
+  const ready=await rpc('status');
+  Object.assign(look,await rpc('get_look'));design();
+  $('reg').hidden=ready;$('make').hidden=!ready;
+  const list=await rpc('list_gifts');
+  scene(list);
+  if(list.length) $('count').textContent=`${list.length} surprises on Nadine's tree. Add yours!`;
+}
+const act=(id,fn)=>$(id).onclick=async()=>{$(id).disabled=true;say('');try{await fn()}catch(e){fail(e)}$(id).disabled=false};
+act('rb',async()=>{await rpc('register',{n:$('rn').value,p:$('rp').value});
+  await rpc('set_look',{n:$('rn').value,p:$('rp').value,l:look});say('Your tree is ready.');await load()});
+act('send',async()=>{
+  const s=$('sender').value.trim(),m=$('text').value.trim();
+  if(!s||!m) return say('Write your name and a message first.');
+  await rpc('add_gift',{s,m,sh:pick.shape,sz:pick.size,c:pick.color,r:pick.ribbon});
+  $('text').value='';await load();say('Your surprise is on the tree 🎄');
+});
+act('save',async()=>{await rpc('set_look',{n:$('ln').value,p:$('lp').value,l:look});say('Tree saved.')});
+act('open',async()=>{
+  await rpc('set_look',{n:$('ln').value,p:$('lp').value,l:look});
+  $('edit').hidden=false;design();
+  const list=await rpc('open_gifts',{n:$('ln').value,p:$('lp').value});
+  $('list').textContent=list.length?'':'No presents yet.';
+  list.forEach(g=>{
+    const a=document.createElement('article');
+    a.innerHTML=svg(g);
+    const d=document.createElement('div');
+    d.dir='auto';d.textContent=g.sender+':\n'+g.message;
+    a.append(d);$('list').append(a);
+  });
+});
+scene([]);draw();design();
+load().catch(fail);
+</script>
+</body>
+</html>
